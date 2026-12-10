@@ -1,7 +1,6 @@
 # Trang làm bài
 
-Trang nhận liên kết làm bài riêng của từng học viên. Lựa chọn được lưu theo câu. Với câu nghe, chờ thông báo đã tải rồi bấm phát. Sau khi nộp, có thể mở lại để xem lựa chọn đã nộp. Đáp án và giải thích mở từ hạn nộp.
+Mỗi lớp dùng một ứng dụng web riêng. Khi làm bài, lựa chọn và câu gõ được lưu theo câu. Đề có đoạn nghe sẽ tự tải tối đa hai đoạn cùng lúc. Sau hạn nộp, trang có phần xem đáp án và lời giải.
 
-## Tệp trang tĩnh
+Bộ tệp trang tĩnh gồm `index.html`, `app.js`, `style.css`, `config.js`, `ngon_ngu/zh.js` và tệp này. Giữ thư mục `ngon_ngu`. Mỗi lớp cần URL triển khai riêng và mã hồ sơ ngôn ngữ trong `config.js`. Khi phát hành bản mới, cập nhật phiên bản app và bốn tham chiếu tài nguyên trong `index.html`. Đối chiếu SHA-256 với MANIFEST giao kèm bản phát hành.
 
-Gốc trang gồm `index.html`, `app.js`, `style.css`, `config.js`, `ngon_ngu/zh.js` và tệp này. Giữ nguyên thư mục `ngon_ngu`. Trong `config.js`, mỗi mã lớp có URL web app, tên hiển thị và hồ sơ ngôn ngữ tương ứng. Khi phát hành bản mới, đổi đồng nhất mã phiên bản trong các liên kết tài nguyên của `index.html`.

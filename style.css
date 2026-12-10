@@ -84,7 +84,7 @@ legend {
   font-weight: 750;
 }
 
-.cau-dan, .phuong-an span, .khu-giai li p {
+.cau-dan, .phuong-an span, .giai-cau p {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -116,6 +116,7 @@ legend {
 :focus-visible { outline: 3px solid var(--tieu-diem); outline-offset: 3px; }
 .nhan-xem-lai { display: block; font-size: .875rem; font-weight: 750; }
 .duoi-cau { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; color: var(--chu-phu); }
+.ban-nhap { white-space: pre-wrap; overflow-wrap: anywhere; }
 .duoi-cau > :not([hidden]):not(:empty) { margin-top: .65rem; }
 
 button {
@@ -139,15 +140,41 @@ button:disabled { background: var(--nen-khoa); border-color: var(--vien); color:
 .doan-nghe p { margin: .35rem 0 0; color: var(--chu-phu); font-size: .94rem; }
 
 .cuoi-bai {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: .65rem;
   margin-top: 1.2rem;
+  padding: .65rem;
+  padding-bottom: max(.65rem, env(safe-area-inset-bottom));
+  border: 1px solid var(--vien);
+  border-radius: .7rem;
+  background: var(--nen-the);
 }
 .cuoi-bai p { margin: 0; color: var(--chu-phu); }
+.cuoi-bai button { padding-inline: .75rem; }
+@media (max-width: 420px) {
+  .cuoi-bai p { flex-basis: 100%; }
+}
+.cau-hoi { scroll-margin-block: 1rem 8rem; }
+.cau-hoi textarea, #csv-do {
+  display: block;
+  width: 100%;
+  margin-top: .35rem;
+  padding: .55rem;
+  border: 1px solid var(--vien);
+  border-radius: .5rem;
+  font: inherit;
+}
 .khu-giai { margin-top: 1.25rem; }
 .khu-giai h2 { margin: 0 0 .75rem; font-size: 1.35rem; }
-.khu-giai li + li { margin-top: .65rem; }
-.khu-giai li p { margin: .15rem 0 0; }
+.giai-cau { margin-top: .75rem; border-top: 1px solid var(--vien); padding-top: .65rem; }
+.giai-cau p { margin: .15rem 0 .45rem; }
+#bang-do { overflow-x: auto; }
+#bang-do table { border-collapse: collapse; margin-bottom: .75rem; }
+#bang-do th, #bang-do td { padding: .25rem .4rem; border-bottom: 1px solid var(--vien); text-align: left; }
+.phien-ban { color: var(--chu-phu); font-size: .85rem; }
