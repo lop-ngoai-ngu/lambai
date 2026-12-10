@@ -4,6 +4,7 @@ const LOI_CHUNG = 'Không thể xử lý yêu cầu. Vui lòng kiểm tra liên 
 const KHUON_API = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
 const PHUONG_AN = ['A', 'B', 'C', 'D'];
 const DOI_TOI_DA = 20_000;
+const SO_CAU = 20;
 
 const trangThai = document.getElementById('trang-thai');
 const taiLai = document.getElementById('tai-lai');
@@ -31,7 +32,6 @@ let hetHanLuc;
 let dangNop = false;
 let batDauLuc;
 let loiGiai;
-let hangNghe = Promise.resolve();
 const cacDoanNghe = [];
 const trangThaiCau = new Map();
 
@@ -47,12 +47,15 @@ async function goiApi(a, { get, post } = {}) {
     signal: boHuy.signal,
   };
 
+  const doId = post ? crypto.randomUUID() : null;
+  const tuLuc = performance.now();
+  const phamVi = a === 'de' ? { l: maLop } : { l: maLop, maDe: de.maDe };
   if (post) {
     tuyChon.method = 'POST';
     tuyChon.headers = { 'Content-Type': 'text/plain;charset=utf-8' };
-    tuyChon.body = JSON.stringify({ a, k: khoaBai, ...post });
+    tuyChon.body = JSON.stringify({ a, k: khoaBai, ...phamVi, doId, ...post });
   } else {
-    url.search = new URLSearchParams({ a, k: khoaBai, ...get });
+    url.search = new URLSearchParams({ a, k: khoaBai, ...phamVi, ...get });
   }
 
   try {
@@ -63,6 +66,7 @@ async function goiApi(a, { get, post } = {}) {
     return duLieu;
   } finally {
     window.clearTimeout(henGio);
+    if (doId) performance.measure('lambai:' + a + ':' + doId, { start: tuLuc, end: performance.now() });
   }
 }
 
@@ -113,8 +117,11 @@ function taoNghe(ma) {
   audio.hidden = true;
   audio.setAttribute('aria-label', 'Đoạn nghe của câu hỏi');
   let blobUrl;
+  let lucBatDau;
+  let henGioNghe;
 
   function loiNghe() {
+    window.clearTimeout(henGioNghe);
     if (blobUrl) {
       URL.revokeObjectURL(blobUrl);
       blobUrl = undefined;
@@ -128,6 +135,13 @@ function taoNghe(ma) {
   audio.addEventListener('error', () => {
     if (blobUrl) loiNghe();
   });
+  audio.addEventListener('loadedmetadata', () => {
+    if (!blobUrl) return;
+    window.clearTimeout(henGioNghe);
+    audio.hidden = false;
+    thongBao.textContent = 'Đã tải. Bấm phát để nghe.';
+    performance.measure('lambai:nghe:' + ma, { start: lucBatDau, end: performance.now() });
+  });
 
   async function taiNghe() {
     try {
@@ -135,9 +149,8 @@ function taoNghe(ma) {
       if (mime !== 'audio/mpeg' || typeof b64 !== 'string' || !b64) throw new Error(LOI_CHUNG);
       const bytes = Uint8Array.from(atob(b64), kyTu => kyTu.charCodeAt(0));
       blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+      henGioNghe = window.setTimeout(loiNghe, Math.max(0, DOI_TOI_DA - (performance.now() - lucBatDau)));
       audio.src = blobUrl;
-      audio.hidden = false;
-      thongBao.textContent = 'Đã tải. Bấm phát để nghe.';
     } catch {
       loiNghe();
     } finally {
@@ -145,16 +158,16 @@ function taoNghe(ma) {
     }
   }
 
-  function xepLichTai() {
+  function batDauTai() {
+    lucBatDau = performance.now();
     nut.hidden = true;
     nut.disabled = true;
     thongBao.textContent = 'Đang tải đoạn nghe…';
-    hangNghe = hangNghe.then(taiNghe);
-    return hangNghe;
+    return taiNghe();
   }
 
-  nut.addEventListener('click', xepLichTai);
-  cacDoanNghe.push(xepLichTai);
+  nut.addEventListener('click', batDauTai);
+  cacDoanNghe.push(batDauTai);
   vung.append(nut, audio, thongBao);
   return vung;
 }
@@ -177,6 +190,7 @@ function hienCau(cau, i) {
   const trangThai = {
     ma: cau.ma, cacO: [], trangThaiLuu, thuLuu,
     chon: daLuu ? { ma: daLuu, soGiay: 0 } : null,
+    phienLuu: de.phien[cau.ma] ?? 0,
     dangLuu: null, loiLuu: false,
   };
   thuLuu.addEventListener('click', () => {
@@ -184,6 +198,7 @@ function hienCau(cau, i) {
   });
 
   nhom.append(tieuDe, dan);
+  if (cau.pinyin) nhom.append(taoPinyin(cau.pinyin));
   if (cau.nghe) nhom.append(taoNghe(cau.nghe));
 
   for (const ma of PHUONG_AN) {
@@ -198,15 +213,18 @@ function hienCau(cau, i) {
         capNhatTrangThai();
         return;
       }
-      trangThai.chon = { ma, soGiay: Math.floor((performance.now() - batDauLuc) / 1000) };
+      const lucChon = performance.now();
+      trangThai.chon = { ma, lucChon, soGiay: Math.floor((lucChon - batDauLuc) / 1000) };
       batDauLuu(trangThai);
     });
     const chu = taoThe('span', cau.pa[ma]);
-    chu.lang = hoSo.lang;
+    if (/\p{Script=Han}/u.test(cau.pa[ma])) chu.lang = hoSo.lang;
     const noiDung = taoThe('span');
     const nhanXemLai = taoThe('span');
     nhanXemLai.className = 'nhan-xem-lai';
-    noiDung.append(chu, nhanXemLai);
+    noiDung.append(chu);
+    if (cau.pyPa[ma]) noiDung.append(taoPinyin(cau.pyPa[ma]));
+    noiDung.append(nhanXemLai);
     nhan.append(o, taoThe('strong', ma), noiDung);
     trangThai.cacO.push({ o, nhan, nhanXemLai });
     nhom.append(nhan);
@@ -215,6 +233,13 @@ function hienCau(cau, i) {
   nhom.append(duoiCau);
   trangThaiCau.set(cau.ma, trangThai);
   danhSachCau.append(nhom);
+}
+
+function taoPinyin(noiDung) {
+  const pinyin = taoThe('span', noiDung);
+  pinyin.className = 'pinyin';
+  pinyin.lang = 'zh-Latn-pinyin';
+  return pinyin;
 }
 
 function capNhatCau(cau, khoa) {
@@ -229,7 +254,7 @@ function capNhatCau(cau, khoa) {
     nhan.dataset.kieu = dung ? 'dung' : daChon ? (dapAn ? 'sai' : 'chon') : '';
     nhanXemLai.textContent = !xemLai ? '' : dung
       ? (daChon ? '✓ Em chọn – đúng' : '✓ Đáp án đúng')
-      : (daChon ? (dapAn ? 'Em chọn' : '✓ Em chọn') : '');
+      : (daChon ? (dapAn ? '✗ Em chọn – sai' : '✓ Em chọn') : '');
     nhanXemLai.hidden = !nhanXemLai.textContent;
   }
   const loi = cau.loiLuu;
@@ -253,18 +278,30 @@ async function guiLuotLuu(cau) {
   let luaChonGui;
   do {
     luaChonGui = cau.chon;
-    const post = { ma: cau.ma, chon: luaChonGui.ma, soGiay: luaChonGui.soGiay };
     let daLuu = false;
-    for (let lan = 0; lan < 2 && cau.chon === luaChonGui && !daHetHan(); lan += 1) {
-      if (lan === 1) await new Promise(xong => window.setTimeout(xong, 400));
-      if (cau.chon !== luaChonGui || daHetHan()) break;
+    let thuLaiMang = true;
+    let thuLaiPhien = true;
+    while (cau.chon === luaChonGui && !daHetHan()) {
       try {
-        await goiApi('luu', { post });
-        luaChon.set(cau.ma, post.chon);
+        const { xungDot, phienLuu } = await goiApi('luu', { post: {
+          ma: cau.ma, chon: luaChonGui.ma, soGiay: luaChonGui.soGiay, phienLuu: cau.phienLuu,
+        } });
+        if (!Number.isSafeInteger(phienLuu) || phienLuu < 0) throw new Error(LOI_CHUNG);
+        cau.phienLuu = phienLuu;
+        if (xungDot) {
+          if (!thuLaiPhien) break;
+          thuLaiPhien = false;
+          continue;
+        }
+        luaChon.set(cau.ma, luaChonGui.ma);
+        performance.measure('lambai:chon-da-luu:' + cau.ma,
+          { start: luaChonGui.lucChon, end: performance.now() });
         daLuu = true;
         break;
       } catch {
-        // Lượt kế tiếp thử lại lựa chọn này nếu em chưa đổi.
+        if (!thuLaiMang) break;
+        thuLaiMang = false;
+        await new Promise(xong => window.setTimeout(xong, 400));
       }
     }
     cau.loiLuu = !daLuu;
@@ -280,6 +317,7 @@ form.addEventListener('submit', async (suKien) => {
     ? 'Còn ' + conLai + ' câu chưa chọn. Em có muốn nộp bài?'
     : 'Sau khi nộp, em sẽ không thể đổi lựa chọn. Em có muốn nộp bài?';
   if (!window.confirm(loiHoi)) return;
+  const lucNop = performance.now();
 
   dangNop = true;
   trangThai.textContent = 'Đang chờ lưu lựa chọn…';
@@ -304,6 +342,7 @@ form.addEventListener('submit', async (suKien) => {
   } finally {
     dangNop = false;
     capNhatTrangThai();
+    performance.measure('lambai:bam-nop-ket-thuc', { start: lucNop, end: performance.now() });
   }
 });
 
@@ -345,16 +384,20 @@ async function moDe() {
   }
 
   trangThai.textContent = 'Đang tải đề…';
+  const lucMoDe = performance.now();
   try {
     const ketQua = await goiApi('de');
     de = ketQua.de;
     hetHanLuc = Date.parse(de.hanNop);
-    if (de.ngonNgu !== lop.ngonNgu || !Number.isFinite(hetHanLuc)) throw new Error(LOI_CHUNG);
+    if (de.ngonNgu !== lop.ngonNgu || !Number.isFinite(hetHanLuc) ||
+        !Array.isArray(de.cau) || de.cau.length !== SO_CAU || !de.phien) {
+      throw new Error(LOI_CHUNG);
+    }
     luaChon = new Map(de.cau.filter(cau => PHUONG_AN.includes(de.traLoi[cau.ma]))
       .map(cau => [cau.ma, de.traLoi[cau.ma]]));
 
     const ten = document.getElementById('ten-lop');
-    ten.textContent = de.tenLop || lop.ten;
+    ten.textContent = lop.ten;
     ten.hidden = false;
     const han = document.getElementById('han-nop');
     han.textContent = 'Hạn nộp ' + new Intl.DateTimeFormat('vi-VN', {
@@ -368,6 +411,7 @@ async function moDe() {
     batDauLuc = performance.now();
     trangThai.textContent = de.daNop ? 'Đã nộp bài.' : '';
     form.hidden = false;
+    performance.measure('lambai:hien-de', { start: lucMoDe, end: performance.now() });
     for (const taiNghe of cacDoanNghe) taiNghe();
   } catch {
     trangThai.textContent = LOI_CHUNG;
