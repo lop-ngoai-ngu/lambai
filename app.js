@@ -6,7 +6,7 @@ const PHUONG_AN = ['A', 'B', 'C', 'D'];
 const DOI_TOI_DA = 20_000;
 const MIN_CAU = 20;
 const MAX_CAU = 40;
-const PHIEN_BAN = '04.1';
+const PHIEN_BAN = '04.2';
 const LOI_CHAM = 'Em thao tác nhanh quá, chờ vài phút rồi thử lại.';
 
 const trangThai = document.getElementById('trang-thai');
@@ -628,7 +628,7 @@ async function moDe() {
   const lucMoDe = performance.now();
   try {
     const ketQua = await goiApi('de');
-    if (ketQua.phienBanApi !== '4.1') throw new Error(LOI_CHUNG);
+    if (ketQua.phienBanApi !== '4.2') throw new Error(LOI_CHUNG);
     de = ketQua.de;
     if (!de) {
       trangThai.textContent = 'Chưa có bài mới.';
