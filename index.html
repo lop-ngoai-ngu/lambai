@@ -1,15 +1,41 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="vi">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HSK1 - trang thử</title>
-<style>body{font-family:system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;line-height:1.6}</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Làm bài</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./config.js" defer></script>
+  <script src="./ngon_ngu/zh.js" defer></script>
+  <script src="./app.js" defer></script>
 </head>
 <body>
-<h1>Trang thử HSK 1</h1>
-<p>Nếu anh/chị thấy dòng này thì GitHub Pages đã chạy.</p>
-<p>Giờ trên máy: <span id="t"></span></p>
-<script>document.getElementById('t').textContent=new Date().toLocaleString('vi-VN');</script>
+  <main class="trang">
+    <header class="dau-trang">
+      <p id="ten-lop" class="ten-lop" hidden></p>
+      <h1>Làm bài</h1>
+      <p id="han-nop" class="han-nop" hidden></p>
+    </header>
+
+    <noscript>Bật JavaScript để mở bài làm.</noscript>
+    <p id="trang-thai" role="status"></p>
+    <button id="tai-lai" class="nut-phu" type="button" hidden>Thử lại</button>
+
+    <form id="bai-lam" hidden>
+      <div id="danh-sach-cau" class="danh-sach-cau"></div>
+      <footer class="cuoi-bai">
+        <p id="tien-do" role="status"></p>
+        <button id="nop-bai" type="submit">Nộp bài</button>
+      </footer>
+    </form>
+
+    <section id="khu-giai" class="khu-giai" aria-labelledby="tieu-de-giai" hidden>
+      <h2 id="tieu-de-giai">Đáp án và giải thích</h2>
+      <button id="xem-giai" class="nut-phu" type="button">Xem đáp án</button>
+      <p id="trang-thai-giai" role="status"></p>
+      <ol id="danh-sach-giai" hidden></ol>
+    </section>
+  </main>
 </body>
 </html>
