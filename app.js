@@ -19,17 +19,21 @@ const danhSachGiai = document.getElementById('danh-sach-giai');
 const thamSo = new URLSearchParams(window.location.search);
 const maLop = thamSo.get('l');
 const khoaBai = thamSo.get('k');
-const lop = Object.hasOwn(CAU_HINH_LOP, maLop) ? CAU_HINH_LOP[maLop] : null;
-const hoSo = lop && Object.hasOwn(HO_SO_NGON_NGU, lop.ngonNgu) ? HO_SO_NGON_NGU[lop.ngonNgu] : null;
+const coKhoa = (bang, khoa) => Object.prototype.hasOwnProperty.call(bang, khoa);
+const lop = coKhoa(CAU_HINH_LOP, maLop) ? CAU_HINH_LOP[maLop] : null;
+const hoSo = lop && coKhoa(HO_SO_NGON_NGU, lop.ngonNgu) ? HO_SO_NGON_NGU[lop.ngonNgu] : null;
 const coLienKet = thamSo.getAll('l').length === 1 && thamSo.getAll('k').length === 1 &&
   hoSo && KHUON_API.test(lop.api) && /^[A-Za-z0-9]{12}$/.test(khoaBai ?? '');
 
 let de;
 let luaChon;
 let hetHanLuc;
-let dangGhi = false;
+let dangNop = false;
 let batDauLuc;
-const oTraLoi = new Map();
+let loiGiai;
+let hangNghe = Promise.resolve();
+const cacDoanNghe = [];
+const trangThaiCau = new Map();
 
 async function goiApi(a, { get, post } = {}) {
   const url = new URL(lop.api);
@@ -74,14 +78,13 @@ function daHetHan() {
 
 function capNhatTrangThai() {
   const hetHan = daHetHan();
-  const khoa = dangGhi || de.daNop || hetHan;
-  for (const cacO of oTraLoi.values()) {
-    for (const o of cacO) o.disabled = khoa;
-  }
+  const khoa = dangNop || de.daNop || hetHan;
+  for (const cau of trangThaiCau.values()) capNhatCau(cau, khoa);
   nopBai.disabled = khoa;
   nopBai.textContent = de.daNop ? 'Đã nộp' : 'Nộp bài';
   khuGiai.hidden = !hetHan;
-  const daLuu = de.cau.filter(cau => luaChon.has(cau.ma)).length;
+  const daLuu = [...trangThaiCau.values()].filter(cau =>
+    !cau.dangLuu && !cau.loiLuu && luaChon.get(cau.ma) === cau.chon?.ma && luaChon.has(cau.ma)).length;
   tienDo.textContent = daLuu + '/' + de.cau.length + ' câu đã lưu' +
     (hetHan ? ' · Đã hết hạn' : '');
 }
@@ -98,9 +101,10 @@ function henCapNhatHan() {
 function taoNghe(ma) {
   const vung = taoThe('div');
   vung.className = 'doan-nghe';
-  const nut = taoThe('button', 'Tải đoạn nghe');
+  const nut = taoThe('button', 'Thử lại');
   nut.type = 'button';
   nut.className = 'nut-phu';
+  nut.hidden = true;
   const thongBao = taoThe('p');
   thongBao.setAttribute('role', 'status');
   const audio = taoThe('audio');
@@ -118,7 +122,6 @@ function taoNghe(ma) {
     }
     audio.hidden = true;
     thongBao.textContent = 'Không tải được đoạn nghe. Vui lòng thử lại.';
-    nut.textContent = 'Thử lại';
     nut.hidden = false;
   }
 
@@ -126,9 +129,7 @@ function taoNghe(ma) {
     if (blobUrl) loiNghe();
   });
 
-  nut.addEventListener('click', async () => {
-    nut.disabled = true;
-    thongBao.textContent = 'Đang tải…';
+  async function taiNghe() {
     try {
       const { b64, mime } = await goiApi('nghe', { get: { ma } });
       if (mime !== 'audio/mpeg' || typeof b64 !== 'string' || !b64) throw new Error(LOI_CHUNG);
@@ -136,16 +137,24 @@ function taoNghe(ma) {
       blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
       audio.src = blobUrl;
       audio.hidden = false;
-      nut.hidden = true;
       thongBao.textContent = 'Đã tải. Bấm phát để nghe.';
-      audio.focus();
     } catch {
       loiNghe();
     } finally {
       nut.disabled = false;
     }
-  });
+  }
 
+  function xepLichTai() {
+    nut.hidden = true;
+    nut.disabled = true;
+    thongBao.textContent = 'Đang tải đoạn nghe…';
+    hangNghe = hangNghe.then(taiNghe);
+    return hangNghe;
+  }
+
+  nut.addEventListener('click', xepLichTai);
+  cacDoanNghe.push(xepLichTai);
   vung.append(nut, audio, thongBao);
   return vung;
 }
@@ -156,7 +165,23 @@ function hienCau(cau, i) {
   const tieuDe = taoThe('legend', 'Câu ' + (i + 1) + ' · ' + (hoSo.tenDang[cau.dang] ?? cau.dang));
   const dan = taoThe('p', cau.dan);
   dan.className = 'cau-dan';
-  const cacO = [];
+  const daLuu = luaChon.get(cau.ma);
+  const trangThaiLuu = taoThe('span');
+  trangThaiLuu.setAttribute('role', 'status');
+  const thuLuu = taoThe('button', 'Thử lại');
+  thuLuu.className = 'nut-phu';
+  thuLuu.type = 'button';
+  const duoiCau = taoThe('div');
+  duoiCau.className = 'duoi-cau';
+  duoiCau.append(trangThaiLuu, thuLuu);
+  const trangThai = {
+    ma: cau.ma, cacO: [], trangThaiLuu, thuLuu,
+    chon: daLuu ? { ma: daLuu, soGiay: 0 } : null,
+    dangLuu: null, loiLuu: false,
+  };
+  thuLuu.addEventListener('click', () => {
+    if (!dangNop && !de.daNop && !daHetHan()) batDauLuu(trangThai);
+  });
 
   nhom.append(tieuDe, dan);
   if (cau.nghe) nhom.append(taoNghe(cau.nghe));
@@ -168,56 +193,108 @@ function hienCau(cau, i) {
     o.type = 'radio';
     o.name = 'cau-' + i;
     o.value = ma;
-    o.checked = luaChon.get(cau.ma) === ma;
-    o.addEventListener('change', () => luuCau(cau.ma, ma));
-    cacO.push(o);
+    o.addEventListener('change', () => {
+      if (dangNop || de.daNop || daHetHan()) {
+        capNhatTrangThai();
+        return;
+      }
+      trangThai.chon = { ma, soGiay: Math.floor((performance.now() - batDauLuc) / 1000) };
+      batDauLuu(trangThai);
+    });
     const chu = taoThe('span', cau.pa[ma]);
     chu.lang = hoSo.lang;
-    nhan.append(o, taoThe('strong', ma), chu);
+    const noiDung = taoThe('span');
+    const nhanXemLai = taoThe('span');
+    nhanXemLai.className = 'nhan-xem-lai';
+    noiDung.append(chu, nhanXemLai);
+    nhan.append(o, taoThe('strong', ma), noiDung);
+    trangThai.cacO.push({ o, nhan, nhanXemLai });
     nhom.append(nhan);
   }
 
-  oTraLoi.set(cau.ma, cacO);
+  nhom.append(duoiCau);
+  trangThaiCau.set(cau.ma, trangThai);
   danhSachCau.append(nhom);
 }
 
-async function luuCau(ma, chon) {
-  if (dangGhi || de.daNop || daHetHan()) {
-    for (const o of oTraLoi.get(ma)) o.checked = o.value === luaChon.get(ma);
-    capNhatTrangThai();
-    return;
+function capNhatCau(cau, khoa) {
+  const xemLai = de.daNop || loiGiai;
+  const dapAn = loiGiai?.[cau.ma]?.dapAn;
+  const maChon = xemLai ? luaChon.get(cau.ma) : cau.chon?.ma;
+  for (const { o, nhan, nhanXemLai } of cau.cacO) {
+    const daChon = o.value === maChon;
+    const dung = o.value === dapAn;
+    o.disabled = khoa;
+    o.checked = daChon;
+    nhan.dataset.kieu = dung ? 'dung' : daChon ? (dapAn ? 'sai' : 'chon') : '';
+    nhanXemLai.textContent = !xemLai ? '' : dung
+      ? (daChon ? '✓ Em chọn – đúng' : '✓ Đáp án đúng')
+      : (daChon ? (dapAn ? 'Em chọn' : '✓ Em chọn') : '');
+    nhanXemLai.hidden = !nhanXemLai.textContent;
   }
+  const loi = cau.loiLuu;
+  cau.trangThaiLuu.textContent = xemLai ? (maChon ? '' : 'Em chưa chọn')
+    : cau.dangLuu ? 'Đang lưu…' : loi ? 'Chưa lưu được' : maChon ? 'Đã lưu' : '';
+  cau.thuLuu.hidden = !loi || khoa || Boolean(cau.dangLuu);
+}
 
-  dangGhi = true;
-  trangThai.textContent = 'Đang lưu…';
-  capNhatTrangThai();
-  try {
-    const soGiay = Math.floor((performance.now() - batDauLuc) / 1000);
-    await goiApi('luu', { post: { ma, chon, soGiay } });
-    luaChon.set(ma, chon);
-    trangThai.textContent = 'Đã lưu lựa chọn.';
-  } catch {
-    for (const o of oTraLoi.get(ma)) o.checked = o.value === luaChon.get(ma);
-    trangThai.textContent = LOI_CHUNG;
-  } finally {
-    dangGhi = false;
-    capNhatTrangThai();
+function batDauLuu(cau) {
+  if (!cau.dangLuu) {
+    cau.loiLuu = false;
+    cau.dangLuu = guiLuotLuu(cau).finally(() => {
+      cau.dangLuu = null;
+      capNhatTrangThai();
+    });
   }
+  capNhatTrangThai();
+}
+
+async function guiLuotLuu(cau) {
+  let luaChonGui;
+  do {
+    luaChonGui = cau.chon;
+    const post = { ma: cau.ma, chon: luaChonGui.ma, soGiay: luaChonGui.soGiay };
+    let daLuu = false;
+    for (let lan = 0; lan < 2 && cau.chon === luaChonGui && !daHetHan(); lan += 1) {
+      if (lan === 1) await new Promise(xong => window.setTimeout(xong, 400));
+      if (cau.chon !== luaChonGui || daHetHan()) break;
+      try {
+        await goiApi('luu', { post });
+        luaChon.set(cau.ma, post.chon);
+        daLuu = true;
+        break;
+      } catch {
+        // Lượt kế tiếp thử lại lựa chọn này nếu em chưa đổi.
+      }
+    }
+    cau.loiLuu = !daLuu;
+  } while (cau.chon !== luaChonGui);
 }
 
 form.addEventListener('submit', async (suKien) => {
   suKien.preventDefault();
-  if (!de || dangGhi || de.daNop || daHetHan()) return;
-  const conLai = de.cau.length - luaChon.size;
+  if (!de || dangNop || de.daNop || daHetHan()) return;
+  const cacCau = [...trangThaiCau.values()];
+  const conLai = cacCau.filter(cau => !cau.chon).length;
   const loiHoi = conLai
-    ? 'Còn ' + conLai + ' câu chưa lưu. Em có muốn nộp bài?'
+    ? 'Còn ' + conLai + ' câu chưa chọn. Em có muốn nộp bài?'
     : 'Sau khi nộp, em sẽ không thể đổi lựa chọn. Em có muốn nộp bài?';
   if (!window.confirm(loiHoi)) return;
 
-  dangGhi = true;
-  trangThai.textContent = 'Đang nộp…';
+  dangNop = true;
+  trangThai.textContent = 'Đang chờ lưu lựa chọn…';
   capNhatTrangThai();
   try {
+    await Promise.all(cacCau.map(cau => cau.dangLuu));
+    if (cacCau.some(cau => cau.loiLuu)) {
+      trangThai.textContent = 'Bài chưa nộp. Hãy thử lưu lại những câu báo lỗi.';
+      return;
+    }
+    if (daHetHan()) {
+      trangThai.textContent = 'Bài chưa nộp vì đã hết hạn.';
+      return;
+    }
+    trangThai.textContent = 'Đang nộp…';
     const ketQua = await goiApi('nop', { post: {} });
     if (ketQua.daNop !== true) throw new Error(LOI_CHUNG);
     de.daNop = true;
@@ -225,7 +302,7 @@ form.addEventListener('submit', async (suKien) => {
   } catch {
     trangThai.textContent = LOI_CHUNG;
   } finally {
-    dangGhi = false;
+    dangNop = false;
     capNhatTrangThai();
   }
 });
@@ -243,6 +320,8 @@ xemGiai.addEventListener('click', async () => {
       return dong;
     });
     danhSachGiai.replaceChildren(...muc);
+    loiGiai = giai;
+    capNhatTrangThai();
     danhSachGiai.hidden = false;
     xemGiai.hidden = true;
     trangThaiGiai.textContent = '';
@@ -289,6 +368,7 @@ async function moDe() {
     batDauLuc = performance.now();
     trangThai.textContent = de.daNop ? 'Đã nộp bài.' : '';
     form.hidden = false;
+    for (const taiNghe of cacDoanNghe) taiNghe();
   } catch {
     trangThai.textContent = LOI_CHUNG;
     taiLai.hidden = false;
