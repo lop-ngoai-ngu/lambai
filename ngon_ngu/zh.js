@@ -11,6 +11,7 @@ const HO_SO_NGON_NGU = {
       D5: 'Đọc hiểu',
       D6: 'Phiên âm',
       D7: 'Nghe',
+      GO: 'Gõ chữ',
     },
   },
 };
