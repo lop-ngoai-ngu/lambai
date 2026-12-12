@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Làm bài tiếng Hàn</title>
+  <link rel="stylesheet" href="./style.css?v=ko-0.3">
+  <script src="./config.js?v=ko-0.3" defer></script>
+  <script src="./ngon_ngu/ko.js?v=ko-0.3" defer></script>
+  <script src="./app.js?v=ko-draft2" defer></script>
+</head>
+<body>
+  <main class="trang">
+    <header class="dau-trang">
+      <p id="ten-lop" class="ten-lop" hidden></p>
+      <h1>Làm bài</h1>
+      <p id="han-nop" class="han-nop" hidden></p>
+    </header>
+
+    <noscript>Bật JavaScript để mở bài làm.</noscript>
+    <p id="trang-thai" role="status"></p>
+    <button id="tai-lai" class="nut-phu" type="button" hidden>Thử lại</button>
+
+    <form id="bai-lam" hidden>
+      <div id="danh-sach-cau" class="danh-sach-cau"></div>
+      <footer class="cuoi-bai">
+        <p id="tien-do" role="status"></p>
+        <button id="cau-chua-lam" class="nut-phu" type="button">Câu chưa làm</button>
+        <button id="nop-bai" type="submit">Nộp bài</button>
+      </footer>
+    </form>
+
+    <section id="khu-giai" class="khu-giai" aria-labelledby="tieu-de-giai" hidden>
+      <h2 id="tieu-de-giai">Đáp án và giải thích</h2>
+      <button id="xem-giai" class="nut-phu" type="button">Xem đáp án</button>
+      <p id="trang-thai-giai" role="status"></p>
+      <p id="diem-giai" role="status" hidden></p>
+    </section>
+    <section id="bang-do" class="khu-giai" hidden aria-labelledby="tieu-de-do">
+      <h2 id="tieu-de-do">Thời gian lưu (ms)</h2>
+      <p id="dem-mau-do" role="status"></p>
+      <table>
+        <thead><tr><th scope="col">Chỉ số</th><th scope="col">Trung vị</th><th scope="col">p90</th><th scope="col">p95</th><th scope="col">Lớn nhất</th></tr></thead>
+        <tbody id="so-lieu-do">
+          <tr data-cot="client"><th scope="row">Đầu cuối</th><td></td><td></td><td></td><td></td></tr>
+          <tr data-cot="tong"><th scope="row">Máy chủ</th><td></td><td></td><td></td><td></td></tr>
+          <tr data-cot="choKhoa"><th scope="row">Chờ khóa</th><td></td><td></td><td></td><td></td></tr>
+          <tr data-cot="mang"><th scope="row">Ngoài máy chủ</th><td></td><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
+      <button id="chep-csv" class="nut-phu" type="button">Chép CSV</button>
+      <p id="trang-thai-do" role="status"></p>
+      <textarea id="csv-do" aria-label="Số liệu lưu dạng CSV" readonly hidden></textarea>
+    </section>
+    <p id="phien-ban" class="phien-ban"></p>
+  </main>
+</body>
+</html>
